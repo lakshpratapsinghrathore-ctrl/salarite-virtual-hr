@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Salarite Virtual HR</title>
+
+<style>
+body{
+    font-family:Arial;
+    background:#f4f6f9;
+    margin:0;
+}
+
+header{
+    background:#1e3a8a;
+    color:white;
+    padding:20px;
+    text-align:center;
+}
+
+nav{
+    text-align:center;
+    padding:15px;
+    background:white;
+}
+
+button{
+    background:#2563eb;
+    color:white;
+    padding:10px;
+    border:0;
+    border-radius:5px;
+    cursor:pointer;
+    margin:5px;
+}
+
+section{
+    background:white;
+    padding:20px;
+    margin:20px auto;
+    max-width:850px;
+    border-radius:10px;
+    overflow-x:auto;
+}
+
+input,select{
+    padding:10px;
+    margin:8px 0;
+    width:95%;
+}
+
+table{
+    width:100%;
+    border-collapse:collapse;
+    margin-top:15px;
+}
+
+th,td{
+    padding:10px;
+    border:1px solid #ddd;
+    text-align:center;
+}
+
+th{
+    background:#2563eb;
+    color:white;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+<h1>Salarite Virtual HR</h1>
+<p>Task Management & Interview Scheduling</p>
+</header>
+
+<nav>
+<button onclick="show('employer')">Employer</button>
+<button onclick="show('hr')">Virtual HR</button>
+<button onclick="show('interview')">Interviews</button>
+</nav>
+
+<!-- Employer Dashboard -->
+
+<section id="employer">
+
+<h2>Employer Dashboard</h2>
+
+<h3>Assign Task</h3>
+
+<form id="taskForm">
+<input id="task" placeholder="Task Name" required>
+<input id="hrname" placeholder="HR Name" required>
+<input id="deadline" type="date" required>
+<button>Add Task</button>
+</form>
+
+<h3>Task Monitoring</h3>
+
+<table>
+<thead>
+<tr>
+<th>Task</th>
+<th>HR</th>
+<th>Deadline</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody id="employerList"></tbody>
+</table>
+
+</section>
+
+<!-- Virtual HR Dashboard -->
+
+<section id="hr" hidden>
+
+<h2>Virtual HR Dashboard</h2>
+
+<table>
+<thead>
+<tr>
+<th>Task</th>
+<th>HR</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody id="hrList"></tbody>
+</table>
+
+</section>
+
+<!-- Interview Scheduling -->
+
+<section id="interview" hidden>
+
+<h2>Schedule Interview</h2>
+
+<form id="interviewForm">
+
+<input id="candidate" placeholder="Candidate Name" required>
+
+<input id="date" type="date" required>
+
+<input id="time" type="time" required>
+
+<select id="mode">
+<option>Voice</option>
+<option>Video</option>
+<option>Chat</option>
+</select>
+
+<button>Schedule</button>
+
+</form>
+
+<h3>Scheduled Interviews</h3>
+
+<table>
+<thead>
+<tr>
+<th>Candidate</th>
+<th>Date</th>
+<th>Time</th>
+<th>Mode</th>
+</tr>
+</thead>
+<tbody id="interviewList"></tbody>
+</table>
+
+</section>
+
+<script>
+
+function show(id){
+    document.querySelectorAll("section").forEach(s=>s.hidden=true);
+    document.getElementById(id).hidden=false;
+}
+
+// Add task
+document.getElementById("taskForm").onsubmit=async function(e){
+    e.preventDefault();
+
+    await fetch("/tasks",{
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({
+            task:document.getElementById("task").value,
+            hr:document.getElementById("hrname").value,
+            deadline:document.getElementById("deadline").value
+        })
+    });
+
+    this.reset();
+    displayTasks();
+    alert("Task Added!");
+};
+
+// Display tasks
+async function displayTasks(){
+
+    let tasks=await (await fetch("/tasks")).json();
+
+    let employer=document.getElementById("employerList");
+    let hr=document.getElementById("hrList");
+
+    employer.innerHTML="";
+    hr.innerHTML="";
+
+    tasks.forEach(t=>{
+
+        let row=employer.insertRow();
+
+        [t.task,t.hr,t.deadline,t.status].forEach(v=>{
+            row.insertCell().textContent=v;
+        });
+
+        let hrRow=hr.insertRow();
+
+        [t.task,t.hr].forEach(v=>{
+            hrRow.insertCell().textContent=v;
+        });
+
+        let select=document.createElement("select");
+
+        ["Pending","In Progress","Completed"].forEach(status=>{
+            let option=document.createElement("option");
+            option.value=status;
+            option.textContent=status;
+            select.appendChild(option);
+        });
+
+        select.value=t.status;
+
+        select.onchange=async function(){
+
+            await fetch("/tasks/"+t.id,{
+                method:"PUT",
+                headers:{"Content-Type":"application/json"},
+                body:JSON.stringify({status:this.value})
+            });
+
+            displayTasks();
+        };
+
+        hrRow.insertCell().appendChild(select);
+    });
+}
+
+// Schedule interview
+document.getElementById("interviewForm").onsubmit=async function(e){
+    e.preventDefault();
+
+    await fetch("/interviews",{
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({
+            name:document.getElementById("candidate").value,
+            date:document.getElementById("date").value,
+            time:document.getElementById("time").value,
+            mode:document.getElementById("mode").value
+        })
+    });
+
+    this.reset();
+    displayInterviews();
+    alert("Interview Scheduled!");
+};
+
+// Display interviews
+async function displayInterviews(){
+
+    let interviews=await (await fetch("/interviews")).json();
+
+    let list=document.getElementById("interviewList");
+    list.innerHTML="";
+
+    interviews.forEach(i=>{
+
+        let row=list.insertRow();
+
+        [i.name,i.date,i.time,i.mode].forEach(v=>{
+            row.insertCell().textContent=v;
+        });
+    });
+}
+
+// Automatic refresh every 3 seconds
+setInterval(displayTasks,3000);
+
+displayTasks();
+displayInterviews();
+
+</script>
+
+</body>
+</html>
